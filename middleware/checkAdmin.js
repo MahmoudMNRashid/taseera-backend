@@ -24,7 +24,7 @@ export const checkAdmin = async (req, res, next) => {
     // الدور منقراه من الـ DB مو من التوكن ← إذا انشال الدور بينشال فوراً
     const user = await userFromToken(req);
     // 404 مو 403: التطبيق بيعمل logout على 403، والمستخدم العادي ما لازم يطلع من حسابه
-    if (!isAdmin(user)) throw httpError(404, "مو موجود");
+    if (!isAdmin(user)) throw httpError(404, "غير موجود");
 
     req.user = user;
     next();

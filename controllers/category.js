@@ -3,13 +3,13 @@ import Category from "../models/category.js";
 import Product from "../models/product.js";
 import { httpError, isDuplicateKey } from "../utils/httpError.js";
 
-const DUPLICATE_MSG = "في فئة بنفس الاسم بنفس المكان";
+const DUPLICATE_MSG = "توجد فئة بالاسم نفسه في المكان نفسه";
 
 // بيجيب فئة الأب وبيتأكد إنها للمستخدم وإنها فئة أب (مستويين بس)
 const findValidParent = async (parentId, userId) => {
   const parent = await Category.findOne({ _id: parentId, userId });
   if (!parent) throw httpError(404, "الفئة الأب غير موجودة");
-  if (parent.parent) throw httpError(422, "ما بيصير تعمل فئة فرعية جوا فئة فرعية");
+  if (parent.parent) throw httpError(422, "لا يمكن إضافة فئة فرعية داخل فئة فرعية");
   return parent;
 };
 
@@ -84,11 +84,11 @@ export const updateCategory = async (req, res, next) => {
 
     if (parentId !== undefined) {
       if (parentId) {
-        if (parentId === categoryId) throw httpError(422, "الفئة ما بتكون أب لحالها");
+        if (parentId === categoryId) throw httpError(422, "لا يمكن وضع الفئة تحت نفسها");
 
         const hasChildren = await Category.exists({ parent: category._id });
         if (hasChildren) {
-          throw httpError(409, "هالفئة فيها فئات فرعية، ما بيصير تصير فئة فرعية");
+          throw httpError(409, "تحتوي هذه الفئة على فئات فرعية، فلا يمكن وضعها تحت فئة أخرى");
         }
 
         await findValidParent(parentId, req.userId);
@@ -114,7 +114,7 @@ export const deleteCategory = async (req, res, next) => {
     if (!category) throw httpError(404, "الفئة غير موجودة");
 
     const hasChildren = await Category.exists({ parent: category._id });
-    if (hasChildren) throw httpError(409, "امحي الفئات الفرعية أول");
+    if (hasChildren) throw httpError(409, "احذف الفئات الفرعية أولاً");
 
     const moveTo = category.parent || null;
     const { modifiedCount } = await Product.updateMany(

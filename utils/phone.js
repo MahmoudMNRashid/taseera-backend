@@ -15,7 +15,7 @@ export const toSyrianPhone = (value) => {
   return /^09\d{8}$/.test(p) ? p : null;
 };
 
-export const INVALID_PHONE_MSG = "رقم الموبايل لازم يكون سوري، متل 0912345678";
+export const INVALID_PHONE_MSG = "يجب أن يكون الرقم رقم هاتف سوري، مثل 0912345678";
 
 // middleware: بيوحّد req.body.phoneNumber، وإذا غلط ← 422
 // (إذا الرقم ناقص منخلي الـ controller يرجّع رسالته)

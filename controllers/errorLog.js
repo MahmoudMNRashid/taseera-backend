@@ -59,14 +59,14 @@ export const getErrors = async (req, res, next) => {
 export const resolveError = async (req, res, next) => {
   try {
     const { id } = req.body;
-    if (!mongoose.isValidObjectId(id)) throw httpError(422, "id الخطأ مو صحيح");
+    if (!mongoose.isValidObjectId(id)) throw httpError(422, "معرّف الخطأ غير صالح");
     const log = await ErrorLog.findByIdAndUpdate(
       id,
       { resolvedAt: new Date(), reopened: false },
       { new: true }
     );
-    if (!log) throw httpError(404, "الخطأ مو موجود (يمكن انمحى بعد 30 يوم)");
-    res.status(200).json({ message: "انعلّم انحلّت", id });
+    if (!log) throw httpError(404, "الخطأ غير موجود، ربما حُذف بعد 30 يوماً");
+    res.status(200).json({ message: "تم تعليمه كمحلول", id });
   } catch (error) {
     next(error);
   }

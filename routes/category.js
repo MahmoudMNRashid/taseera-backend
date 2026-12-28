@@ -15,7 +15,7 @@ router.use(checkSubscription);
 // functions مش chains ثابتة: الـ chain بيتعدّل بمكانه، فـ .optional() كان رح يأثر على الإضافة كمان
 const idParam = () => param("categoryId").isMongoId().withMessage("معرّف الفئة غير صالح");
 const nameField = () => body("name").isString().trim().notEmpty().withMessage("اسم الفئة مطلوب")
-  .isLength({ max: 60 }).withMessage("اسم الفئة طويل كتير");
+  .isLength({ max: 60 }).withMessage("اسم الفئة طويل جداً");
 const parentField = () => body("parentId").optional({ values: "null" }).isMongoId()
   .withMessage("معرّف الفئة الأب غير صالح");
 

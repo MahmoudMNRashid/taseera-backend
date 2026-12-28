@@ -21,7 +21,7 @@ export const defaultModel = () => process.env.GEMINI_MODEL || DEFAULT_GEMINI_MOD
 let client = null;
 const getClient = () => {
   if (!process.env.GEMINI_API_KEY) {
-    throw httpError(503, "قراءة الفواتير مو مفعّلة على السيرفر (GEMINI_API_KEY ناقص)");
+    throw httpError(503, "قراءة الفواتير غير مفعّلة على الخادم (GEMINI_API_KEY غير موجود)");
   }
   client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   return client;
@@ -188,14 +188,14 @@ export const scanInvoiceWithFallback = async ({ buffer, mimeType, deadlineMs = N
       console.warn(`invoice scan: ${step.provider}/${step.model} failed (${err.status ?? err.code ?? err.name}) → ${action}`);
       if (err.status === 429) sawQuota = true;
       lastError = err;
-      if (action === "abort") throw httpError(502, "ما قدرنا نقرا الفاتورة، جرّب صورة تانية");
+      if (action === "abort") throw httpError(502, "تعذّرت قراءة الفاتورة، جرّب صورة أخرى");
       if (action === "skipProvider") skipped.add(step.provider);
     }
   }
 
   if (!chain.some((s) => !skipped.has(s.provider)) && lastError) {
-    throw httpError(503, "قراءة الفواتير مو مفعّلة على السيرفر، خبّرنا");
+    throw httpError(503, "قراءة الفواتير غير مفعّلة على الخادم، راسلنا");
   }
-  if (sawQuota && lastError?.status === 429) throw httpError(429, "خلصت حصة قراءة الفواتير لليوم، جرّب بكرا");
-  throw httpError(503, "خدمة قراءة الفواتير مضغوطة هلق، جرّب بعد شوي");
+  if (sawQuota && lastError?.status === 429) throw httpError(429, "انتهت حصة قراءة الفواتير لهذا اليوم، حاول غداً");
+  throw httpError(503, "خدمة قراءة الفواتير مزدحمة الآن، حاول بعد قليل");
 };

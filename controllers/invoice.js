@@ -22,16 +22,16 @@ const round = (n) => Math.round(n * 10000) / 10000;
 export const scanInvoice = async (req, res, next) => {
   try {
     const file = req.files?.[0];
-    if (!file) throw httpError(422, "ما وصلت صورة الفاتورة");
-    if (!IMAGE_TYPES.includes(file.mimetype)) throw httpError(422, "الملف لازم يكون صورة");
-    if (file.size > MAX_IMAGE_BYTES) throw httpError(413, "الصورة كبيرة كتير");
+    if (!file) throw httpError(422, "لم تصل صورة الفاتورة");
+    if (!IMAGE_TYPES.includes(file.mimetype)) throw httpError(422, "يجب أن يكون الملف صورة");
+    if (file.size > MAX_IMAGE_BYTES) throw httpError(413, "الصورة كبيرة جداً");
 
     // الحد اليومي (المالك بلا حد)
     const isAdmin = req.user.role === "admin";
     const today = damascusDay();
     const quota = nextQuota(req.user.invoiceScans, today, DAILY_SCAN_LIMIT());
     if (!isAdmin && !quota.allowed) {
-      throw httpError(429, `وصلت للحد اليومي (${DAILY_SCAN_LIMIT()} فاتورة)، جرّب بكرا`);
+      throw httpError(429, `وصلت إلى الحد اليومي (${DAILY_SCAN_LIMIT()} فاتورة)، حاول غداً`);
     }
 
     const { result, model } = await scanInvoiceWithFallback({ buffer: file.buffer, mimeType: file.mimetype });
@@ -81,7 +81,7 @@ export const scanInvoice = async (req, res, next) => {
 // invoiceName (اختياري) ← بينحفظ بذاكرة الأسماء مشان يطابق فوراً المرة الجاية
 export const applyInvoice = async (req, res, next) => {
   try {
-    const { lines } = req.body;
+    const { lines, rate } = req.body;
 
     // الفئات اللي انطلبت لازم تكون للمستخدم نفسه
     const categoryIds = [...new Set(lines.map((l) => l.categoryId).filter(Boolean))];
@@ -94,7 +94,7 @@ export const applyInvoice = async (req, res, next) => {
     const results = [];
     for (const [i, line] of lines.entries()) {
       try {
-        const product = line.action === "create" ? await createLine(req.userId, line, ownedCategories) : await updateLine(req.userId, line);
+        const product = line.action === "create" ? await createLine(req.userId, line, ownedCategories, rate) : await updateLine(req.userId, line, rate);
         if (line.invoiceName && product) await rememberAlias(req.userId, line.invoiceName, product._id);
         results.push({ index: i, ok: true, action: product.changed === false ? "unchanged" : line.action, product: clean(product) });
       } catch (error) {
@@ -104,7 +104,7 @@ export const applyInvoice = async (req, res, next) => {
           index: i,
           ok: false,
           status,
-          message: status === 409 ? "في منتج بنفس الاسم" : status === 500 ? "صار خطأ، جرّب مرة تانية" : error.message,
+          message: status === 409 ? "يوجد منتج بالاسم نفسه" : status === 500 ? "حدث خطأ، حاول مرة أخرى" : error.message,
         });
       }
     }
@@ -129,7 +129,7 @@ const clean = (doc) => {
   return data;
 };
 
-const createLine = async (userId, line, ownedCategories) => {
+const createLine = async (userId, line, ownedCategories, rate) => {
   if (!line.productName) throw httpError(422, "اسم المنتج مطلوب");
   const categoryId = line.categoryId || null;
   if (categoryId && !ownedCategories.has(String(categoryId))) throw httpError(404, "الفئة غير موجودة");
@@ -144,15 +144,15 @@ const createLine = async (userId, line, ownedCategories) => {
     latestWholeprice: new Date(),
     categoryId,
   });
-  await safely(() => recordNewPrice(userId, product, "invoice"));
+  await safely(() => recordNewPrice(userId, product, "invoice", rate));
   return product;
 };
 
 // بالتعديل منغيّر حقول السعر بس (الاسم والفئة بيضلوا متل ما المستخدم حاططهم)
-const updateLine = async (userId, line) => {
+const updateLine = async (userId, line, rate) => {
   if (!line.productId) throw httpError(422, "معرّف المنتج مطلوب");
   const product = await Product.findOne({ _id: line.productId, userId });
-  if (!product) throw httpError(404, "المنتج غير موجود، يمكن انمحى");
+  if (!product) throw httpError(404, "المنتج غير موجود، ربما حُذف");
 
   const fields = ["wholesalePackagePrice", "unitsPerPackage", "currency"];
   const changed = fields.some((f) => line[f] !== product[f]);
@@ -168,7 +168,7 @@ const updateLine = async (userId, line) => {
   product.wholesaleUnitPrice = round(product.wholesalePackagePrice / product.unitsPerPackage);
   product.latestWholeprice = new Date();
   await product.save();
-  await safely(() => recordPriceChange(userId, before, product, "invoice"));
+  await safely(() => recordPriceChange(userId, before, product, "invoice", rate));
   return product;
 };
 

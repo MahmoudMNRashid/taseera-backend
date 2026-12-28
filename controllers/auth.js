@@ -15,7 +15,7 @@ export const loginOrRegister = async (req, res, next) => {
 
   try {
     if (!phoneNumber || !password) {
-      const error = new Error("رقم الهاتف وكلمة المرور مطلوبين");
+      const error = new Error("اكتب رقم الهاتف وكلمة السر");
       error.statusCode = 422;
       throw error;
     }
@@ -47,7 +47,7 @@ export const loginOrRegister = async (req, res, next) => {
     // ── المستخدم موجود → تحقق من كلمة المرور ─────────────────────────────
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
-      const error = new Error("رقم الهاتف أو كلمة المرور غير صحيحة");
+      const error = new Error("رقم الهاتف أو كلمة السر غير صحيحة");
       error.statusCode = 401;
       throw error;
     }
@@ -78,7 +78,7 @@ export const loginOrRegister = async (req, res, next) => {
     // ── الاشتراك نشط بس لسا ما دخل الكود → لازم يفعّل ──────────────────────
     if (!user.isVerified) {
       return res.status(403).json({
-        message: "أدخل كود التفعيل اللي وصلك على WhatsApp",
+        message: "اكتب رمز التفعيل الذي وصلك على واتساب",
         requiresActivation: true,
         requiresCode: true,
         isNewAccount: false,
@@ -108,7 +108,7 @@ export const activate = async (req, res, next) => {
 
   try {
     if (!phoneNumber || !password || !code) {
-      const error = new Error("رقم الهاتف وكلمة المرور والكود مطلوبين");
+      const error = new Error("اكتب رقم الهاتف وكلمة السر ورمز التفعيل");
       error.statusCode = 422;
       throw error;
     }
@@ -123,13 +123,13 @@ export const activate = async (req, res, next) => {
     // بدون كلمة المرور، أي حدا بيعرف رقم مشترك فعّال بيقدر يجرب الأكواد لحد ما يطلع معه توكن
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
-      const error = new Error("رقم الهاتف أو كلمة المرور غير صحيحة");
+      const error = new Error("رقم الهاتف أو كلمة السر غير صحيحة");
       error.statusCode = 401;
       throw error;
     }
 
     if (!user.activationCode || user.activationCode !== code) {
-      const error = new Error("الكود غير صحيح");
+      const error = new Error("الرمز غير صحيح");
       error.statusCode = 401;
       throw error;
     }
@@ -177,10 +177,10 @@ export const changePassword = async (req, res, next) => {
     const user = req.user;
     // 400 مش 401: الـ 401 بيطلّع التطبيق من الحساب
     if (!(await bcrypt.compare(oldPassword, user.password))) {
-      throw httpError(400, "كلمة السر الحالية غلط");
+      throw httpError(400, "كلمة السر الحالية غير صحيحة");
     }
     if (await bcrypt.compare(newPassword, user.password)) {
-      throw httpError(422, "الجديدة نفس القديمة، اختار وحدة تانية");
+      throw httpError(422, "كلمة السر الجديدة مطابقة للقديمة، اختر كلمة أخرى");
     }
 
     user.password = await bcrypt.hash(newPassword, 12);
@@ -188,7 +188,7 @@ export const changePassword = async (req, res, next) => {
     user.passwordChangedAt = new Date();
     await user.save();
 
-    res.status(200).json({ message: "تغيّرت كلمة السر", token: signToken(user), ...publicUser(user) });
+    res.status(200).json({ message: "تم تغيير كلمة السر", token: signToken(user), ...publicUser(user) });
   } catch (error) {
     next(error);
   }

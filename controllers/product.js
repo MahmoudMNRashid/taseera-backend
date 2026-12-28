@@ -15,7 +15,7 @@ import {
   safely,
 } from "../utils/priceHistory.js";
 
-const DUPLICATE_MSG = "في منتج بنفس الاسم";
+const DUPLICATE_MSG = "يوجد منتج بالاسم نفسه";
 
 const assertCategoryOwned = async (categoryId, userId) => {
   if (!categoryId) return;
@@ -117,7 +117,7 @@ export const getProducts = async (req, res, next) => {
 
 // ── إضافة منتج ─────────────────────────────────────────────────────────────
 export const createProduct = async (req, res, next) => {
-  const { productName, wholesalePackagePrice, unitsPerPackage, currency, categoryId = null, retailPrice = null } = req.body;
+  const { productName, wholesalePackagePrice, unitsPerPackage, currency, categoryId = null, retailPrice = null, rate } = req.body;
 
   try {
     await assertCategoryOwned(categoryId, req.userId);
@@ -133,7 +133,7 @@ export const createProduct = async (req, res, next) => {
       categoryId: categoryId || null,
       retailPrice,
     });
-    await safely(() => recordNewPrice(req.userId, product, "manual"));
+    await safely(() => recordNewPrice(req.userId, product, "manual", rate));
 
     const { userId, __v, ...data } = product.toObject();
     res.status(201).json({ message: "تمت إضافة المنتج", product: data });
@@ -175,7 +175,7 @@ export const updateProduct = async (req, res, next) => {
     if (confirmsPrice(req.body, priceChanged)) product.latestWholeprice = new Date();
 
     await product.save();
-    if (priceChanged) await safely(() => recordPriceChange(req.userId, before, product, "manual"));
+    if (priceChanged) await safely(() => recordPriceChange(req.userId, before, product, "manual", req.body.rate));
 
     const { userId, __v, ...data } = product.toObject();
     res.status(200).json({ message: "تم تعديل المنتج", product: data });
@@ -232,7 +232,7 @@ export const getPriceHistory = async (req, res, next) => {
     const history = await PriceHistory.find({ userId: req.userId, productId: req.params.productId })
       .sort({ at: -1, _id: -1 })
       .limit(HISTORY_LIMIT)
-      .select("wholesalePackagePrice unitsPerPackage wholesaleUnitPrice currency at source")
+      .select("wholesalePackagePrice unitsPerPackage wholesaleUnitPrice currency rate at source")
       .lean();
 
     res.status(200).json({ history });

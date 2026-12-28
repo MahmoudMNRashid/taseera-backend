@@ -23,7 +23,7 @@ export const userFromToken = async (req) => {
   if (!user) throw httpError(401, "المستخدم غير موجود");
   // كلمة السر تغيّرت بعد ما انطلع هالتوكن (من جهاز تاني أو مؤقتة من الأدمن)
   if (isTokenStale(decoded.iat, user.passwordChangedAt)) {
-    throw httpError(401, "تغيّرت كلمة السر، ادخل من جديد");
+    throw httpError(401, "تم تغيير كلمة السر، سجّل الدخول من جديد");
   }
 
   return syncOwner(user);

@@ -39,7 +39,7 @@ export const parseCategoryText = (text) => {
     const key = normalizeName(name);
     const found = parents.find((p) => normalizeName(p.name) === key);
     if (found) {
-      notes.push({ line, message: `«${name}» مكررة فوق (سطر ${found.line})، الأبناء بينضمّوا لإلها` });
+      notes.push({ line, message: `«${name}» مكررة في الأعلى (سطر ${found.line})، وتُضاف فئاتها الفرعية إليها` });
       return found;
     }
     const p = { name, line, children: [] };
@@ -56,7 +56,7 @@ export const parseCategoryText = (text) => {
 
   const tooLong = (name, line) => {
     if (name.length <= MAX_NAME) return false;
-    errors.push({ line, message: `«${name.slice(0, 20)}…» أطول من ${MAX_NAME} حرف` });
+    errors.push({ line, message: `«${name.slice(0, 20)}…» أطول من ${MAX_NAME} حرفاً` });
     return true;
   };
 
@@ -72,12 +72,12 @@ export const parseCategoryText = (text) => {
     const filled = cells.map(cleanName).filter(Boolean);
 
     if (filled.length > 2) {
-      return errors.push({ line, message: "أكتر من عمودين، المستويات اتنين بس (أب ← ابن)" });
+      return errors.push({ line, message: "يوجد أكثر من عمودين، والمستويات اثنان فقط (رئيسية ← فرعية)" });
     }
 
     if (indented) {
-      if (filled.length !== 1) return errors.push({ line, message: "السطر فيه أكتر من فئة ابن" });
-      if (!current) return errors.push({ line, message: `«${filled[0]}» ابن بلا أب فوقه` });
+      if (filled.length !== 1) return errors.push({ line, message: "في السطر أكثر من فئة فرعية" });
+      if (!current) return errors.push({ line, message: `«${filled[0]}» فئة فرعية بلا فئة رئيسية فوقها` });
       if (!tooLong(filled[0], line)) addChild(current, filled[0], line);
       return;
     }
@@ -127,12 +127,12 @@ export const planCategoryImport = (parsed, existing = []) => {
       const ck = normalizeName(c.name);
       let child;
       if (row.status === "conflict") {
-        child = { ...c, status: "conflict", note: "أبوها ما رح ينضاف" };
+        child = { ...c, status: "conflict", note: "لن تُضاف فئتها الرئيسية" };
       } else if (siblings.has(ck)) {
         const s = siblings.get(ck);
         child = { ...c, status: "exists", id: s._id, existingName: s.name };
       } else if (existingParents.has(ck)) {
-        child = { ...c, status: "conflict", note: `«${existingParents.get(ck).name}» موجودة كفئة أب` };
+        child = { ...c, status: "conflict", note: `«${existingParents.get(ck).name}» موجودة كفئة رئيسية` };
       } else {
         child = { ...c, status: "new" };
       }

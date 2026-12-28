@@ -4,14 +4,16 @@ export const PRICE_FIELDS = ["wholesalePackagePrice", "unitsPerPackage", "curren
 export const HISTORY_LIMIT = 50;
 
 // نسخة من سعر المنتج (قبل أو بعد التعديل) ← سطر بالسجل
-export const priceEntry = (userId, product, source, at = product.latestWholeprice) => ({
+// rate: سعر الدولار وقتها، null إذا ما انبعت (ما منخمّنه)
+export const priceEntry = (userId, product, source, rate = null) => ({
   userId,
   productId: product._id,
   wholesalePackagePrice: product.wholesalePackagePrice,
   unitsPerPackage: product.unitsPerPackage,
   wholesaleUnitPrice: product.wholesaleUnitPrice,
   currency: product.currency,
-  at: at ?? new Date(),
+  rate: rate ?? null,
+  at: product.latestWholeprice ?? new Date(),
   source,
 });
 
@@ -20,15 +22,15 @@ export const priceChanged = (product, changes) =>
   PRICE_FIELDS.some((f) => changes[f] !== undefined && changes[f] !== product[f]);
 
 // منتج جديد ← أول سطر
-export const recordNewPrice = (userId, product, source) =>
-  PriceHistory.create(priceEntry(userId, product, source));
+export const recordNewPrice = (userId, product, source, rate) =>
+  PriceHistory.create(priceEntry(userId, product, source, rate));
 
 // تعديل سعر. before = نسخة السعر قبل التعديل (priceEntry قبل ما نغيّر المنتج)
 // إذا المنتج ما إلو سجل (من قبل الميزة) منحفظ القديم كمان، مشان يبيّن من وين لوين
-export const recordPriceChange = async (userId, before, product, source) => {
+export const recordPriceChange = async (userId, before, product, source, rate) => {
   const hasHistory = await PriceHistory.exists({ userId, productId: product._id });
   const docs = hasHistory ? [] : [before];
-  docs.push(priceEntry(userId, product, source));
+  docs.push(priceEntry(userId, product, source, rate));
   await PriceHistory.insertMany(docs);
 };
 

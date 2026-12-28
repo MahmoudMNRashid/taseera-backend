@@ -11,16 +11,16 @@ router.use(checkSubscription);
 router.get(
   "/",
   [
-    query("categoryId").isMongoId().withMessage("اختار فئة"),
-    query("rate").optional().isFloat({ gt: 0 }).withMessage("سعر الصرف لازم يكون رقم أكبر من صفر"),
-    query("format").optional().isIn(["json", "html"]).withMessage('format لازم يكون "json" أو "html"'),
-    query("type").optional().isIn(["wholesale", "retail"]).withMessage('type لازم يكون "wholesale" أو "retail"'),
-    query("pricing").optional().isIn(["margin", "direct", "tiers"]).withMessage('pricing لازم يكون "margin" أو "direct" أو "tiers"'),
+    query("categoryId").isMongoId().withMessage("اختر فئة"),
+    query("rate").optional().isFloat({ gt: 0 }).withMessage("يجب أن يكون سعر الدولار أكبر من صفر"),
+    query("format").optional().isIn(["json", "html"]).withMessage('يجب أن يكون format "json" أو "html"'),
+    query("type").optional().isIn(["wholesale", "retail"]).withMessage('يجب أن يكون type "wholesale" أو "retail"'),
+    query("pricing").optional().isIn(["margin", "direct", "tiers"]).withMessage('يجب أن يكون pricing "margin" أو "direct" أو "tiers"'),
     query("tiers")
       .if(query("pricing").equals("tiers"))
       .custom(tiersValidator),
-    query("useDirect").optional().isIn(["0", "1"]).withMessage("useDirect لازم يكون 0 أو 1"),
-    query("margin").optional().isFloat({ min: 0, max: 500 }).withMessage("نسبة الربح لازم تكون بين 0 و 500"),
+    query("useDirect").optional().isIn(["0", "1"]).withMessage("يجب أن يكون useDirect إما 0 أو 1"),
+    query("margin").optional().isFloat({ min: 0, max: 500 }).withMessage("يجب أن تكون نسبة الربح بين 0 و 500"),
   ],
   validate,
   getPriceList

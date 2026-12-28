@@ -20,9 +20,15 @@ test("priceEntry: نسخة السعر بتاريخه", () => {
     unitsPerPackage: 10,
     wholesaleUnitPrice: 2.5,
     currency: "USD",
+    rate: null,
     at: product.latestWholeprice,
     source: "manual",
   });
+});
+
+test("priceEntry: سعر الدولار وقتها بينحفظ مع السطر", () => {
+  assert.equal(priceEntry("u1", product, "manual", 14250).rate, 14250);
+  assert.equal(priceEntry("u1", product, "manual", undefined).rate, null);
 });
 
 test("priceEntry: بلا تاريخ ← هلق", () => {

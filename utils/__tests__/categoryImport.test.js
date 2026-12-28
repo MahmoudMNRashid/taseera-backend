@@ -41,7 +41,7 @@ describe("parseCategoryText", () => {
 
   it("ابن بلا أب ← غلط برقم السطر", () => {
     const p = parseCategoryText("  رز\nحبوب");
-    assert.deepEqual(p.errors, [{ line: 1, message: "«رز» ابن بلا أب فوقه" }]);
+    assert.deepEqual(p.errors, [{ line: 1, message: "«رز» فئة فرعية بلا فئة رئيسية فوقها" }]);
     assert.deepEqual(names(p), [["حبوب", []]]);
   });
 

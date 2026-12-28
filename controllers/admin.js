@@ -12,7 +12,7 @@ export const activateSubscription = async (req, res, next) => {
 
   try {
     if (!phoneNumber || !months) {
-      const error = new Error("رقم الهاتف وعدد الأشهر مطلوبين");
+      const error = new Error("اكتب رقم الهاتف وعدد الأشهر");
       error.statusCode = 422;
       throw error;
     }
@@ -85,7 +85,7 @@ export const grantTrial = async (req, res, next) => {
     await user.save();
 
     res.status(200).json({
-      message: "تم منح فترة تجربة لمدة أسبوع",
+      message: "تم منح فترة تجريبية لمدة أسبوع",
       phoneNumber: user.phoneNumber,
       subscriptionEnd: user.subscriptionEnd,
       activationCode: user.activationCode,
@@ -136,7 +136,7 @@ export const resetPassword = async (req, res, next) => {
     const user = await User.findOne({ phoneNumber });
     if (!user) throw httpError(404, "المستخدم غير موجود");
     // حساب المالك ما بينعمله reset من التطبيق (لو حدا وصل لتوكن الأدمن ما بيسكّر المالك برّا)
-    if (isAdmin(user)) throw httpError(409, "هاد حساب المالك، غيّر كلمة سره من الإعدادات");
+    if (isAdmin(user)) throw httpError(409, "هذا حساب المالك، تُغيَّر كلمة السر من الإعدادات");
 
     const tempPassword = generateTempPassword();
     user.password = await bcrypt.hash(tempPassword, 12);
@@ -144,7 +144,7 @@ export const resetPassword = async (req, res, next) => {
     user.passwordChangedAt = new Date();
     await user.save();
 
-    res.status(200).json({ message: "انعملت كلمة سر مؤقتة", phoneNumber: user.phoneNumber, tempPassword });
+    res.status(200).json({ message: "تم إنشاء كلمة سر مؤقتة", phoneNumber: user.phoneNumber, tempPassword });
   } catch (error) {
     next(error);
   }
@@ -159,12 +159,12 @@ export const renewSubscription = async (req, res, next) => {
   try {
     if (!phoneNumber) throw httpError(422, "رقم الهاتف مطلوب");
     if (!Number.isInteger(days) || days < 1 || days > 366) {
-      throw httpError(422, "عدد الأيام لازم يكون بين 1 و 366");
+      throw httpError(422, "يجب أن يكون عدد الأيام بين 1 و 366");
     }
 
     const user = await User.findOne({ phoneNumber });
     if (!user) throw httpError(404, "المستخدم غير موجود");
-    if (isOpenSubscription(user)) throw httpError(409, "هاد حساب المالك، اشتراكه مفتوح");
+    if (isOpenSubscription(user)) throw httpError(409, "هذا حساب المالك، واشتراكه مفتوح");
 
     user.subscriptionEnd = extendByDays(user.subscriptionEnd, days);
     if (!user.activationCode) user.activationCode = generateActivationCode();

@@ -6,8 +6,8 @@ export const PASSWORD_MAX = 64;
 // كلمة السر الجديدة: بيرجّع رسالة الغلط أو null إذا تمام
 export const newPasswordError = (password) => {
   if (typeof password !== "string" || password.trim().length === 0) return "اكتب كلمة السر الجديدة";
-  if (password.length < PASSWORD_MIN) return `كلمة السر لازم تكون ${PASSWORD_MIN} أحرف أو أرقام عالأقل`;
-  if (password.length > PASSWORD_MAX) return "كلمة السر طويلة كتير";
+  if (password.length < PASSWORD_MIN) return `يجب أن تتكوّن كلمة السر من ${PASSWORD_MIN} أحرف أو أرقام على الأقل`;
+  if (password.length > PASSWORD_MAX) return "كلمة السر طويلة جداً";
   return null;
 };
 

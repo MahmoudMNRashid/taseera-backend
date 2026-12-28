@@ -76,7 +76,7 @@ export const getPriceList = async (req, res, next) => {
       .lean();
 
     if (!rate && products.some((p) => p.currency === "USD")) {
-      throw httpError(422, "سعر الصرف مطلوب لأنو في منتجات بالدولار");
+      throw httpError(422, "حدّد سعر الدولار، ففي هذه الفئة منتجات بالدولار");
     }
 
     // الراوت بيتحقق من الشرائح، هون بس منقرأها
@@ -188,7 +188,7 @@ const renderHtml = ({ type, category, rate, generatedAt, total, sections }) => {
     <div>${date}</div>
   </div>
 </header>
-${total ? `<table><thead>${head}</thead><tbody>${rows}</tbody></table>` : `<div class="empty">ما في منتجات بهالفئة</div>`}
+${total ? `<table><thead>${head}</thead><tbody>${rows}</tbody></table>` : `<div class="empty">لا توجد منتجات في هذه الفئة</div>`}
 <footer>${total} منتج</footer>
 </body>
 </html>`;

@@ -8,31 +8,31 @@ export const ROUND_STEP = 500; // أصغر ورقة 1000 قديمة، و2500 ب�
 
 // ← { tiers: [{ upTo, percent }...] (مرتّبة، آخرها upTo: null) } أو { error }
 export const parseTiers = (str) => {
-  if (typeof str !== "string" || !str.trim()) return { error: "الشرائح فاضية" };
+  if (typeof str !== "string" || !str.trim()) return { error: "لا توجد شرائح" };
   const parts = str.split(",").map((s) => s.trim());
-  if (parts.length > MAX_TIER_ROWS) return { error: `الشرائح أكتر من ${MAX_TIER_ROWS}` };
+  if (parts.length > MAX_TIER_ROWS) return { error: `عدد الشرائح كبير، الحد الأقصى ${MAX_TIER_ROWS}` };
 
   const bounded = [];
   let rest = null;
   for (const part of parts) {
     const m = /^(\*|\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(part);
-    if (!m) return { error: `شريحة غلط: "${part}"` };
+    if (!m) return { error: `شريحة غير صحيحة: "${part}"` };
     const percent = Number(m[2]);
-    if (percent > MAX_PERCENT) return { error: `النسبة لازم تكون بين 0 و ${MAX_PERCENT}` };
+    if (percent > MAX_PERCENT) return { error: `يجب أن تكون النسبة بين 0 و ${MAX_PERCENT}` };
     if (m[1] === "*") {
-      if (rest) return { error: "في أكتر من صف «وفوق»" };
+      if (rest) return { error: "يوجد أكثر من صف «وما فوق»" };
       rest = { upTo: null, percent };
       continue;
     }
     const upTo = Number(m[1]);
-    if (!(upTo > 0)) return { error: "الحد لازم يكون أكبر من صفر" };
+    if (!(upTo > 0)) return { error: "يجب أن يكون الحد أكبر من صفر" };
     bounded.push({ upTo, percent });
   }
-  if (!rest) return { error: "لازم يكون في صف «وفوق»" };
+  if (!rest) return { error: "يجب إضافة صف «وما فوق»" };
 
   bounded.sort((a, b) => a.upTo - b.upTo);
   for (let i = 1; i < bounded.length; i++) {
-    if (bounded[i].upTo === bounded[i - 1].upTo) return { error: "في حدّين متساويين" };
+    if (bounded[i].upTo === bounded[i - 1].upTo) return { error: "يوجد حدّان متساويان" };
   }
   return { tiers: [...bounded, rest] };
 };
