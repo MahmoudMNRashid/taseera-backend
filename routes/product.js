@@ -2,6 +2,7 @@ import express from "express";
 import { body, param, query } from "express-validator";
 import {
   getProducts,
+  getProductNames,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -70,6 +71,7 @@ const bulkCategoryValidators = [
 ];
 
 router.get("/", listValidators, validate, getProducts);
+router.get("/names", getProductNames);
 router.post("/bulk-category", bulkCategoryValidators, validate, setCategoryBulk);
 router.post("/", createValidators, validate, createProduct);
 router.patch("/:productId", updateValidators, validate, updateProduct);

@@ -115,6 +115,21 @@ export const getProducts = async (req, res, next) => {
   }
 };
 
+// ── أسماء المنتجات حسب الفئة (بلا أسعار) ───────────────────────────────────
+// التطبيق بيقترح منها فئة للمنتج الجديد. اللي بلا فئة ما بتفيد فما بتنبعت
+export const getProductNames = async (req, res, next) => {
+  try {
+    const groups = await Product.aggregate([
+      { $match: { userId: new mongoose.Types.ObjectId(req.userId), categoryId: { $ne: null } } },
+      { $group: { _id: "$categoryId", names: { $push: "$productName" } } },
+      { $project: { _id: 0, categoryId: "$_id", names: 1 } },
+    ]);
+    res.status(200).json({ groups });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // ── إضافة منتج ─────────────────────────────────────────────────────────────
 export const createProduct = async (req, res, next) => {
   const { productName, wholesalePackagePrice, unitsPerPackage, currency, categoryId = null, retailPrice = null, rate } = req.body;
