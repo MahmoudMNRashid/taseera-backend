@@ -138,7 +138,7 @@ const scanOpenRouter = async ({ buffer, mimeType, model, timeoutMs }) => {
     headers: {
       Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
       "Content-Type": "application/json",
-      "X-Title": "PricePal",
+      "X-Title": "Taseera",
     },
     body: JSON.stringify(
       buildOpenRouterBody({ model, prompt: PROMPT + JSON_HINT, mimeType, base64: buffer.toString("base64") })

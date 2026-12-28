@@ -1,4 +1,5 @@
 {
+  "name": "taseera-backend",
   "type": "module",
   "scripts": {
     "start": "node index.js",

@@ -1,6 +1,6 @@
 {
 	"info": {
-		"name": "PricePal API v2",
+		"name": "Taseera API v2",
 		"description": "Auth + subscription flow.\n\nSet collection variables first: baseUrl, adminKey, phoneNumber, password.\n\nOrder: Auth/Login (register) → Admin/Activate Subscription (saves code) → Auth/Login (403 requiresCode) → Auth/Activate (saves token) → Auth/Me.\n\nCatalog: Categories/Create parent → Create child → Products/Create → Update/Move → Delete.\n\nPrice list: needs {{parentCategoryId}} (Categories/Create parent) and {{rate}}.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
