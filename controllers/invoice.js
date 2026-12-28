@@ -9,6 +9,7 @@ import { aliasKey, buildIndex, matchLine } from "../utils/invoiceMatch.js";
 import { priceEntry, recordNewPrice, recordPriceChange, safely } from "../utils/priceHistory.js";
 import { DAILY_SCAN_LIMIT, damascusDay, nextQuota } from "../utils/scanQuota.js";
 import { clearsRetailPrice } from "../utils/retailPrice.js";
+import { isOldRate } from "../utils/lira.js";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // Vercel أصلاً ما بيقبل أكبر من 4.5MB
@@ -82,6 +83,9 @@ export const scanInvoice = async (req, res, next) => {
 export const applyInvoice = async (req, res, next) => {
   try {
     const { lines, rate } = req.body;
+    // التطبيق القديم بيحوّل بين الدولار والليرة بسعر قديم قبل ما يبعت، وما فينا نعرف أي سطر تحوّل
+    // ← منوقفه بدل ما ينحفظ سعر غلط ×100
+    if (isOldRate(rate)) throw httpError(422, "حدّث التطبيق ثم احفظ الفاتورة، فالأسعار أصبحت بالليرة الجديدة");
 
     // الفئات اللي انطلبت لازم تكون للمستخدم نفسه
     const categoryIds = [...new Set(lines.map((l) => l.categoryId).filter(Boolean))];

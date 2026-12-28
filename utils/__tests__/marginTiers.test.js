@@ -1,53 +1,53 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parseTiers, tierPrice, ceilTo500 } from "../marginTiers.js";
+import { parseTiers, tierPrice, ceilToStep } from "../marginTiers.js";
 
-const DEFAULT = "1000:100,2000:75,4000:50,7000:35,12000:20,25000:12.5,100000:10,*:8";
+const DEFAULT = "10:100,20:75,40:50,70:35,120:20,250:12.5,1000:10,*:8";
 const { tiers } = parseTiers(DEFAULT);
 const price = (n) => tierPrice(n, tiers);
 
 describe("tierPrice: أمثلة صاحب المحل", () => {
   for (const [wholesale, retail] of [
-    [500, 1000],
-    [700, 1500],
-    [3000, 4500],
-    [5000, 7000],
-    [8000, 10000],
-    [17500, 20000],
-    [20000, 22500],
-    [50000, 55000],
+    [5, 10],
+    [7, 15],
+    [30, 45],
+    [50, 70],
+    [80, 100],
+    [175, 200],
+    [200, 225],
+    [500, 550],
   ]) {
     it(`${wholesale} ← ${retail}`, () => assert.equal(price(wholesale), retail));
   }
 
-  it("الحد الأعلى شامل: 1000 بالضبط بالشريحة الأولى", () => assert.equal(price(1000), 2000));
-  it("فوق آخر حد بنسبة وفوق", () => assert.equal(price(200000), 216000));
+  it("الحد الأعلى شامل: 10 بالضبط بالشريحة الأولى", () => assert.equal(price(10), 20));
+  it("فوق آخر حد بنسبة وفوق", () => assert.equal(price(2000), 2160));
 });
 
 describe("tierPrice: الحارس", () => {
-  it("1001 ما بيقل عن أغلى سعر بالشريحة اللي تحتو (2000)", () => assert.equal(price(1001), 2000));
-  it("2001 ← ما بيقل عن 3500", () => assert.equal(price(2001), 3500));
+  it("10.01 ما بيقل عن أغلى سعر بالشريحة اللي تحتو (20)", () => assert.equal(price(10.01), 20));
+  it("20.01 ← ما بيقل عن 35", () => assert.equal(price(20.01), 35));
   it("منتج أغلى ما بيطلع أرخص أبداً", () => {
     let prev = 0;
-    for (let n = 100; n <= 150000; n += 37) {
+    for (let n = 1; n <= 1500; n += 0.37) {
       const p = price(n);
       assert.ok(p >= prev, `${n} ← ${p} < ${prev}`);
       prev = p;
     }
   });
-  it("السعر مضاعف 500 ومش أقل من الجملة", () => {
-    for (const n of [1, 333, 999, 12345, 99999]) {
-      assert.equal(price(n) % 500, 0);
+  it("السعر مضاعف 5 ومش أقل من الجملة", () => {
+    for (const n of [0.01, 3.33, 9.99, 123.45, 999.99]) {
+      assert.equal(price(n) % 5, 0);
       assert.ok(price(n) >= n);
     }
   });
 });
 
-describe("ceilTo500", () => {
+describe("ceilToStep", () => {
   it("بيقرّب لفوق", () => {
-    assert.equal(ceilTo500(1), 500);
-    assert.equal(ceilTo500(500), 500);
-    assert.equal(ceilTo500(501), 1000);
+    assert.equal(ceilToStep(0.01), 5);
+    assert.equal(ceilToStep(5), 5);
+    assert.equal(ceilToStep(5.01), 10);
   });
 });
 

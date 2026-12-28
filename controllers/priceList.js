@@ -4,6 +4,7 @@ import { httpError } from "../utils/httpError.js";
 import { roundSyp, ceilSyp } from "../utils/priceRound.js";
 import { directSyp } from "../utils/retailPrice.js";
 import { parseTiers, tierPrice } from "../utils/marginTiers.js";
+import { isOldRate, toNewRate, toNewTiers } from "../utils/lira.js";
 
 export const DEFAULT_MARGIN = 12.5; // نسبة الربح الافتراضية لقائمة الزبائن (%)
 
@@ -28,7 +29,7 @@ const retailRow = (p, rate, margin) => {
 // سعر المبيع اللي كتبه صاحب المحل. price: null ← المنتج بيطلع بالقائمة بلا سعر («—»)
 const directRow = (p, rate) => ({ _id: p._id, productName: p.productName, price: directSyp(p, rate) });
 
-// سعر المبيع بالشرائح: الشريحة بتنختار بسعر الوحدة الخام بالليرة، والتقريب لفوق لأقرب 500 (utils/marginTiers.js)
+// سعر المبيع بالشرائح: الشريحة بتنختار بسعر الوحدة الخام بالليرة، والتقريب لفوق لأقرب 5 (utils/marginTiers.js)
 const tiersRow = (p, rate, tiers) => {
   const unitSyp = (p.wholesalePackagePrice / p.unitsPerPackage) * (p.currency === "USD" ? rate : 1);
   return { _id: p._id, productName: p.productName, price: tierPrice(unitSyp, tiers) };
@@ -43,22 +44,24 @@ const withDirect = (calc, rate) => (p) => {
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const fmt = (n) => Number(n).toLocaleString("en-US");
+const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 // ── قائمة أسعار فئة ────────────────────────────────────────────────────────
-// GET /api/v2/price-list?categoryId=<id>&rate=13500[&type=wholesale|retail][&pricing=margin|direct|tiers][&margin=12.5][&tiers=1000:100,*:8][&useDirect=1][&format=html]
+// GET /api/v2/price-list?categoryId=<id>&rate=159[&type=wholesale|retail][&pricing=margin|direct|tiers][&margin=12.5][&tiers=10:100,*:8][&useDirect=1][&format=html]
 // wholesale (لصاحب المحل): العدد + سعر الطرد + سعر الوحدة
 // retail (للزبائن): الاسم + سعر المبيع للوحدة فقط (ما في أسعار جملة ولا سعر صرف)
 //   pricing=margin (الافتراضي): سعر الجملة + نسبة الربح
 //   pricing=direct: سعر المبيع المكتوب بالمنتج (retailPrice)، واللي ما إلو سعر بيطلع price: null
-//   pricing=tiers: شرائح الربح حسب سعر الوحدة (tiers=...)، تقريب لفوق لأقرب 500
+//   pricing=tiers: شرائح الربح حسب سعر الوحدة (tiers=...)، تقريب لفوق لأقرب 5
 //   useDirect=1: retailPrice (إن وجد) بيغلب بوضعي margin و tiers
 // فئة أب ← منتجات الأب نفسه (بدون عنوان) + قسم لكل فئة فرعية
 export const getPriceList = async (req, res, next) => {
   try {
     const { categoryId, format } = req.query;
     const type = req.query.type || "wholesale";
-    const rate = req.query.rate ? Number(req.query.rate) : null;
+    // تطبيق قديم (1.2.0 وأقدم) بيبعت الدولار والشرائح بالليرة القديمة ← منحوّلهن (utils/lira.js)
+    const oldApp = isOldRate(req.query.rate);
+    const rate = req.query.rate ? toNewRate(Number(req.query.rate)) : null;
     const margin = req.query.margin !== undefined ? Number(req.query.margin) : DEFAULT_MARGIN;
     const pricing = type === "retail" ? req.query.pricing || "margin" : null;
 
@@ -80,7 +83,8 @@ export const getPriceList = async (req, res, next) => {
     }
 
     // الراوت بيتحقق من الشرائح، هون بس منقرأها
-    const tiers = pricing === "tiers" ? parseTiers(req.query.tiers).tiers : null;
+    const sentTiers = pricing === "tiers" ? parseTiers(req.query.tiers).tiers : null;
+    const tiers = sentTiers && oldApp ? toNewTiers(sentTiers) : sentTiers;
     const useDirect = req.query.useDirect === "1";
 
     let toRow;

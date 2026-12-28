@@ -27,7 +27,9 @@ test("priceEntry: نسخة السعر بتاريخه", () => {
 });
 
 test("priceEntry: سعر الدولار وقتها بينحفظ مع السطر", () => {
-  assert.equal(priceEntry("u1", product, "manual", 14250).rate, 14250);
+  assert.equal(priceEntry("u1", product, "manual", 159.5).rate, 159.5);
+  assert.equal(priceEntry("u1", product, "manual", 15950).rate, 159.5); // تطبيق قديم بيبعت بالليرة القديمة
+  assert.equal(priceEntry("u1", product, "manual", null).rate, null);
   assert.equal(priceEntry("u1", product, "manual", undefined).rate, null);
 });
 

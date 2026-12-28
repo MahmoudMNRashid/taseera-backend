@@ -25,16 +25,16 @@ test("clearsRetailPrice: ما في سعر مبيع أصلاً ← ما في شي
 });
 
 test("directSyp: بالليرة متل ما انكتب بالزبط", () => {
-  assert.equal(directSyp({ currency: "SYP", retailPrice: 1234 }, 13500), 1234);
-  assert.equal(directSyp({ currency: "SYP", retailPrice: 1234 }, null), 1234);
+  assert.equal(directSyp({ currency: "SYP", retailPrice: 12.34 }, 159), 12.34);
+  assert.equal(directSyp({ currency: "SYP", retailPrice: 12.34 }, null), 12.34);
 });
 
 test("directSyp: بالدولار بيتحوّل وبيتقرّب لفوق", () => {
-  assert.equal(directSyp({ currency: "USD", retailPrice: 1 }, 13500), 13500);
-  assert.equal(directSyp({ currency: "USD", retailPrice: 0.25 }, 13450), 3400); // 3362.5 ← 3400
+  assert.equal(directSyp({ currency: "USD", retailPrice: 1 }, 159), 159);
+  assert.equal(directSyp({ currency: "USD", retailPrice: 0.25 }, 159.5), 40); // 39.875 ← 40
 });
 
 test("directSyp: بلا سعر مبيع ← null", () => {
-  assert.equal(directSyp({ currency: "SYP", retailPrice: null }, 13500), null);
-  assert.equal(directSyp({ currency: "USD" }, 13500), null);
+  assert.equal(directSyp({ currency: "SYP", retailPrice: null }, 159), null);
+  assert.equal(directSyp({ currency: "USD" }, 159), null);
 });

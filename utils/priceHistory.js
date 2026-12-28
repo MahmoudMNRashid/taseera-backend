@@ -1,10 +1,11 @@
 import PriceHistory from "../models/priceHistory.js";
+import { toNewRate } from "./lira.js";
 
 export const PRICE_FIELDS = ["wholesalePackagePrice", "unitsPerPackage", "currency"];
 export const HISTORY_LIMIT = 50;
 
 // نسخة من سعر المنتج (قبل أو بعد التعديل) ← سطر بالسجل
-// rate: سعر الدولار وقتها، null إذا ما انبعت (ما منخمّنه)
+// rate: سعر الدولار وقتها، بالليرة الجديدة دايماً (التطبيق القديم بيبعته بالقديمة)، null إذا ما انبعت (ما منخمّنه)
 export const priceEntry = (userId, product, source, rate = null) => ({
   userId,
   productId: product._id,
@@ -12,7 +13,7 @@ export const priceEntry = (userId, product, source, rate = null) => ({
   unitsPerPackage: product.unitsPerPackage,
   wholesaleUnitPrice: product.wholesaleUnitPrice,
   currency: product.currency,
-  rate: rate ?? null,
+  rate: toNewRate(rate) ?? null,
   at: product.latestWholeprice ?? new Date(),
   source,
 });

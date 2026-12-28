@@ -10,7 +10,7 @@ const priceHistorySchema = new Schema({
   unitsPerPackage: { type: Number, required: true },
   wholesaleUnitPrice: { type: Number, required: true },
   currency: { type: String, required: true, enum: ["USD", "SYP"] },
-  // سعر الدولار بالليرة وقت ما انحط السعر (بيبعته التطبيق)، مشان ينعرض السعر بالعملتين متل ما كان وقتها
+  // سعر الدولار بالليرة الجديدة وقت ما انحط السعر (بيبعته التطبيق)، مشان ينعرض السعر بالعملتين متل ما كان وقتها
   // null = ما منعرفه: سطر من قبل الميزة، أو تطبيق قديم، أو ما كان في سعر صرف
   rate: { type: Number, default: null },
   at: { type: Date, required: true },
