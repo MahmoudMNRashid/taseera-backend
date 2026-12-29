@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { priceChanged, priceEntry } from "../priceHistory.js";
+import { isCurrencyFix, priceChanged, priceEntry } from "../priceHistory.js";
 
 const product = {
   _id: "p1",
@@ -46,4 +46,14 @@ test("priceChanged: بس حقول السعر اللي انبعتت وتغيّر�
   assert.equal(priceChanged(product, { unitsPerPackage: 12 }), true);
   assert.equal(priceChanged(product, { currency: "SYP" }), true);
   assert.equal(priceChanged(product, {}), false);
+});
+
+test("isCurrencyFix: العملة لحالها تصحيح، ومع رقم جديد سعر جديد", () => {
+  assert.equal(isCurrencyFix(product, { currency: "SYP" }), true);
+  assert.equal(isCurrencyFix(product, { currency: "SYP", productName: "رز تاني", rate: 160 }), true);
+  assert.equal(isCurrencyFix(product, { currency: "SYP", wholesalePackagePrice: 25, unitsPerPackage: 10 }), true); // نفس الأرقام
+  assert.equal(isCurrencyFix(product, { currency: "SYP", wholesalePackagePrice: 4000 }), false);
+  assert.equal(isCurrencyFix(product, { currency: "SYP", unitsPerPackage: 12 }), false);
+  assert.equal(isCurrencyFix(product, { currency: "USD" }), false);
+  assert.equal(isCurrencyFix(product, { productName: "رز تاني" }), false);
 });

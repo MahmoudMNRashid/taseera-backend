@@ -37,6 +37,47 @@ export const buildChain = (env = {}) => {
   return chain;
 };
 
+// ── القراءة التانية (خط اليد) ─────────────────────────────────────────────
+// النموذج الأول رخيص وسريع: ممتاز بالمطبوع، بس بخط اليد بيخربط الأرقام وما بيقرا الكميات
+// ← إذا الفاتورة خط يد (أو نص أسمائها مش واضحة) منعيد القراءة بنموذج أقوى وأغلى
+export const DEFAULT_STRONG_MODEL = "gemini-3.6-flash";
+
+export const needsStrongRead = (result) => {
+  const lines = result?.lines ?? [];
+  if (result?.handwritten === true) return true;
+  return lines.length > 0 && lines.filter((l) => l.confidence === "low").length * 2 >= lines.length;
+};
+
+// خط اليد: أغلب اللي بالفاتورة منتجات المحل بيبيعها أصلاً ← أسماؤها بتفك الكلمات المش واضحة (جلواز، مانشستر...)
+// أسماء بس، بلا أسعار. فاضية ← بلا أي إضافة
+export const MAX_NAMES = 2000;
+export const namesHint = (names = []) => {
+  const list = [...new Set(names.map((n) => String(n ?? "").replace(/\s+/g, " ").trim()).filter(Boolean))].slice(0, MAX_NAMES);
+  if (!list.length) return "";
+  return `
+
+PRODUCTS THIS SHOP ALREADY SELLS (one per line), to help with unclear handwriting:
+- If the shape of the written words fits one of these names, use that name exactly as listed and set confidence to "medium" or "high".
+- If none fits, write what you see with confidence "low". Never pick a listed name whose letters do not fit the writing.
+- Never add a line, a quantity or a price because of this list.
+<products>
+${list.join("\n")}
+</products>`;
+};
+
+// INVOICE_STRONG_MODEL: اسم نموذج Gemini بلا "google/"، أو "off" لتوقيف القراءة التانية
+// القراءة الأولى بتكون دايماً بلا أسماء المنتجات ← حتى لو نفس النموذج هو اللي قرا، منعيدها معها (الأسماء هي اللي بتفرق)
+// بس إذا المحل ما عنده منتجات، نفس النموذج ما رح يعطي أحسن ← ما منعيد
+export const strongSteps = (env = {}, usedModel = "", { hasNames = false } = {}) => {
+  const model = String(env.INVOICE_STRONG_MODEL || DEFAULT_STRONG_MODEL).trim().replace(/^google\//, "");
+  if (model === "off") return [];
+  if (!hasNames && String(usedModel).split("/").pop() === model) return [];
+  return [
+    ...(env.OPENROUTER_API_KEY ? [{ provider: "openrouter", model: `google/${model}` }] : []),
+    ...(env.GEMINI_API_KEY ? [{ provider: "gemini", model }] : []),
+  ];
+};
+
 // وين وقفنا؟ "next" جرّب اللي بعده | "skipProvider" المفتاح مو شغال ← تخطّى كل نماذج هالمزوّد | "abort"
 // err: خطأ فيه status أو name أو code
 export const nextStep = (provider, err) => {

@@ -8,6 +8,9 @@ import {
   buildChain,
   nextStep,
   attemptTimeout,
+  namesHint,
+  needsStrongRead,
+  strongSteps,
   buildOpenRouterBody,
   parseOpenRouterResponse,
   parseModelJson,
@@ -41,6 +44,7 @@ export const INVOICE_SCHEMA = {
       enum: ["USD", "SYP", "UNKNOWN"],
       description: "Currency of the prices on this invoice",
     },
+    handwritten: { type: "boolean", description: "true if the product lines are handwritten (even on a printed form)" },
     invoiceTotal: { ...num, description: "Sum of the product lines as written on the invoice (before discounts/balances)" },
     lines: {
       type: "array",
@@ -65,7 +69,7 @@ export const INVOICE_SCHEMA = {
       },
     },
   },
-  required: ["supplier", "date", "currency", "invoiceTotal", "lines"],
+  required: ["supplier", "date", "currency", "handwritten", "invoiceTotal", "lines"],
 };
 
 const PROMPT = `You are reading a photo of a wholesale invoice from a supplier to a small grocery shop in Syria.
@@ -73,6 +77,7 @@ Invoices may be printed, thermal receipts, or handwritten, in Arabic (Levantine)
 
 Extract every PRODUCT line. Rules:
 - Ignore non-product rows: totals, discounts (الحسم), payments (الدفعة), customer balance (رصيد), item counts, footers, and handwritten side notes (e.g. "دفعت ٣ ملايين", "ترجيع ...").
+- A number with no description next to it (a running subtotal between lines, a discount like "- 10", the final total, a crossed-out number) is never a product line.
 - Ignore extra columns such as المستهلك, tax or gift (هدية) columns.
 - Convert all numbers to Western digits. Remove thousands separators (1,440 -> 1440).
 
@@ -93,21 +98,32 @@ unitsPerPackage:
 Currency (prices are often written without any currency sign):
 - "USD" ONLY if the invoice explicitly shows dollars: $, دولار, or "العملة: $".
 - "SYP" if it shows ل.س, ليرة, or there is no dollar sign and the amounts look like Syrian pounds.
+- Shops often price in dollars without a sign and write the same total converted to pounds underneath. If the line amounts are small (e.g. 82, 19, 17.4) and another written total is roughly 100-200 or 10,000-20,000 times their total, the lines are "USD".
 - Otherwise "UNKNOWN". Do not guess; the user will choose.
 - Always copy the numbers exactly as written. Never convert or rescale amounts between currencies.
 
 Handwriting:
 - If a handwritten line is partly illegible, give your best reading of the name and set confidence to "low". Never invent lines that are not there.
-- Handwritten invoices often have only a description, a quantity and a line total; leave packagePrice null if it is not written.`;
+- Handwritten invoices often have only a description, a quantity and a line total; leave packagePrice null if it is not written.
+- Set handwritten to true when the product lines are written by hand, even if the form itself is printed.
+- The quantity may be written inside the description instead of the quantity column, usually after ع or عدد ("سكر ع ٣" -> name "سكر", quantity 3). "ع×٤" or "×٤" also means 4 packages were bought: "نورا ٧٠٠ ع×٤ ... ٥٦" -> name "نورا 700", quantity 4, total 56. It is NOT the number of pieces inside a package, so unitsPerPackage stays null.
+- A number that belongs to the product (700, 800, 50غ) stays in the name; it is not a quantity or a price.
+- An amount added or subtracted under the subtotal without a product name is an old balance or a discount, not a product. invoiceTotal is the subtotal of the product lines, before it.
+- 2 and 3 in Syrian handwriting: 2 is usually a plain curve with no tooth, like the letter "c" or "ح" without a dot, while 3 is often written with a single tooth, looking like a printed ٢. First find how THIS writer writes them: if both the "c" shape and the "٢" shape appear anywhere on the page, the "c" shape is 2 and the "٢" shape is 3, in quantities as well as prices. Use subtotals to confirm (٨٢ + ١٩ = "١٠c" means 83 + 19 = 102).
+- Other digits: ٠ is a small dot and ٥ is a closed circle; ٧ opens upward and ٨ opens downward; ٤ and ٦ are not the same.
+- A comma or dot followed by one or two digits is a decimal separator (٢٤,٥ = 24.5). Followed by three digits it separates thousands.
+- After reading, check the arithmetic on the page: line totals against every written subtotal and total. If they differ, look again at the 2/3 and other unclear digits, but never change a clear digit to force a match.`;
 
 // الـ JSON المطلوب بصيغة مثال (النماذج المجانية ما كلها بتدعم response_format)
 const JSON_HINT = `
 Reply with ONLY one JSON object, no markdown, no commentary, exactly this shape:
-{"supplier": string|null, "date": string|null, "currency": "USD"|"SYP"|"UNKNOWN", "invoiceTotal": number|null,
+{"supplier": string|null, "date": string|null, "currency": "USD"|"SYP"|"UNKNOWN", "handwritten": boolean, "invoiceTotal": number|null,
  "lines": [{"name": string, "quantity": number|null, "unit": string|null, "packagePrice": number|null, "total": number|null, "unitsPerPackage": number|null, "confidence": "high"|"medium"|"low"}]}`;
 
+const promptFor = (names) => PROMPT + namesHint(names);
+
 // ── محاولة وحدة على مزوّد ونموذج معيّن ──────────────────────────────────────
-const scanGemini = async ({ buffer, mimeType, model, timeoutMs }) => {
+const scanGemini = async ({ buffer, mimeType, model, timeoutMs, names }) => {
   const ai = getClient();
   const response = await ai.models.generateContent({
     model,
@@ -116,7 +132,7 @@ const scanGemini = async ({ buffer, mimeType, model, timeoutMs }) => {
         role: "user",
         parts: [
           { inlineData: { mimeType, data: buffer.toString("base64") } },
-          { text: PROMPT },
+          { text: promptFor(names) },
         ],
       },
     ],
@@ -132,7 +148,7 @@ const scanGemini = async ({ buffer, mimeType, model, timeoutMs }) => {
   return { result, usage: response.usageMetadata ?? null, servedBy: model };
 };
 
-const scanOpenRouter = async ({ buffer, mimeType, model, timeoutMs }) => {
+const scanOpenRouter = async ({ buffer, mimeType, model, timeoutMs, names }) => {
   const res = await fetch(OPENROUTER_URL, {
     method: "POST",
     headers: {
@@ -141,7 +157,7 @@ const scanOpenRouter = async ({ buffer, mimeType, model, timeoutMs }) => {
       "X-Title": "Taseera",
     },
     body: JSON.stringify(
-      buildOpenRouterBody({ model, prompt: PROMPT + JSON_HINT, mimeType, base64: buffer.toString("base64") })
+      buildOpenRouterBody({ model, prompt: promptFor(names) + JSON_HINT, mimeType, base64: buffer.toString("base64") })
     ),
     ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
   });
@@ -154,16 +170,35 @@ const scanOpenRouter = async ({ buffer, mimeType, model, timeoutMs }) => {
 };
 
 // provider: "gemini" (افتراضي) | "openrouter". للتجارب (dev-tools) وللسلسلة
-export const scanInvoice = async ({ buffer, mimeType, model, provider = "gemini", timeoutMs = 0 }) => {
+// names: أسماء منتجات المحل، بتساعد بخط اليد (invoiceChain.js namesHint)
+export const scanInvoice = async ({ buffer, mimeType, model, provider = "gemini", timeoutMs = 0, names = [] }) => {
   const run = provider === "openrouter" ? scanOpenRouter : scanGemini;
   const used = model ?? (provider === "gemini" ? defaultModel() : undefined);
-  const { result, usage, servedBy } = await run({ buffer, mimeType, model: used, timeoutMs });
+  const { result, usage, servedBy } = await run({ buffer, mimeType, model: used, timeoutMs, names });
   return { result, usage, model: servedBy, provider };
+};
+
+// القراءة التانية بالنموذج الأقوى. فشلت أو ما في وقت ← منرجع للقراءة الأولى، ما منضيّعها
+const strongRead = async ({ first, buffer, mimeType, started, deadlineMs, names }) => {
+  for (const step of strongSteps(process.env, first.model, { hasNames: names.length > 0 })) {
+    const timeoutMs = attemptTimeout({ provider: step.provider, left: deadlineMs - (Date.now() - started) });
+    if (!timeoutMs) break;
+    try {
+      const out = await scanInvoice({ buffer, mimeType, model: step.model, provider: step.provider, timeoutMs, names });
+      if (!out.result.lines.length) continue;
+      console.log(`invoice scan: handwriting reread by ${step.provider}/${out.model} in ${Date.now() - started}ms`);
+      return { ...out, model: `${step.provider}/${out.model}` };
+    } catch (err) {
+      console.warn(`invoice scan: handwriting reread ${step.provider}/${step.model} failed (${err.status ?? err.code ?? err.name})`);
+    }
+  }
+  return first;
 };
 
 // ── السلسلة: OpenRouter (4 نماذج مجانية) ثم Gemini ─────────────────────────
 // deadlineMs: الوقت الكلي المسموح (Vercel بيقطع الطلب بعد 100 ثانية: Settings → Functions)
-export const scanInvoiceWithFallback = async ({ buffer, mimeType, deadlineMs = Number(process.env.SCAN_DEADLINE_MS) || 92_000 }) => {
+// names: أسماء منتجات المحل، للقراءة التانية بس
+export const scanInvoiceWithFallback = async ({ buffer, mimeType, names = [], deadlineMs = Number(process.env.SCAN_DEADLINE_MS) || 92_000 }) => {
   const started = Date.now();
   const chain = buildChain(process.env);
   const skipped = new Set(); // مزوّدين مفتاحهم ما اشتغل
@@ -181,7 +216,8 @@ export const scanInvoiceWithFallback = async ({ buffer, mimeType, deadlineMs = N
     try {
       const out = await scanInvoice({ buffer, mimeType, model: step.model, provider: step.provider, timeoutMs });
       console.log(`invoice scan: ${step.provider}/${out.model} answered in ${Date.now() - started}ms (attempt ${i + 1}/${chain.length})`);
-      return { ...out, model: `${step.provider}/${out.model}` };
+      const first = { ...out, model: `${step.provider}/${out.model}` };
+      return needsStrongRead(out.result) ? await strongRead({ first, buffer, mimeType, started, deadlineMs, names }) : first;
     } catch (err) {
       if (err.statusCode) throw err; // httpError من عنا (مثلاً ما في ولا مفتاح)
       const action = nextStep(step.provider, err);

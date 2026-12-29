@@ -6,6 +6,7 @@
 //   node dev-tools/scan-invoices.js --provider=openrouter     ← أول نموذج بالسلسلة (أو OPENROUTER_MODELS)
 //   node dev-tools/scan-invoices.js --provider=chain          ← السلسلة كاملة متل السيرفر (بيطبع مين جاوب)
 //   node dev-tools/scan-invoices.js 2.png 6.png          ← صور محددة بس
+//   node dev-tools/scan-invoices.js --names=names.txt 8.webp   ← مع أسماء منتجات المحل (اسم بكل سطر)، متل القراءة التانية
 // --provider: gemini (افتراضي) | openrouter (بدّو OPENROUTER_API_KEY) | chain
 // النتائج بتنحفظ بـ dev-tools/invoice-samples/results/<provider>__<model>.json (الشرطة المائلة بالاسم بتصير _)
 import "dotenv/config";
@@ -38,6 +39,8 @@ const defaultFor = () =>
       ? "chain"
       : defaultModel();
 const model = args.find((a) => a.startsWith("--model="))?.slice(8) || defaultFor();
+const namesFile = args.find((a) => a.startsWith("--names="))?.slice(8);
+const names = namesFile ? (await readFile(namesFile, "utf8")).split(/\r?\n/).filter(Boolean) : [];
 let files = args.filter((a) => !a.startsWith("--"));
 if (files.length === 0) {
   files = (await readdir(samplesDir)).filter((f) => MIME[path.extname(f).toLowerCase()]).sort();
@@ -57,8 +60,8 @@ for (const file of files) {
   try {
     const { result, usage, model: answeredBy } =
       provider === "chain"
-        ? await scanInvoiceWithFallback({ buffer, mimeType })
-        : await scanInvoice({ buffer, mimeType, model, provider });
+        ? await scanInvoiceWithFallback({ buffer, mimeType, names })
+        : await scanInvoice({ buffer, mimeType, model, provider, names });
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     const check = checkInvoice(result);
     totalIn += usage?.promptTokenCount ?? 0;

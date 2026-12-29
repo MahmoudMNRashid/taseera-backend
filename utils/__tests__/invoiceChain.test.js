@@ -8,6 +8,10 @@ import {
   parseOpenRouterResponse,
   parseModelJson,
   DEFAULT_OPENROUTER_MODELS,
+  MAX_NAMES,
+  namesHint,
+  needsStrongRead,
+  strongSteps,
 } from "../invoiceChain.js";
 
 const ids = (chain) => chain.map((s) => `${s.provider}:${s.model}`);
@@ -109,4 +113,32 @@ test("تحليل JSON: غير صالح ← BAD_JSON", () => {
   for (const bad of ["", "no json", "{broken", '{"supplier":"s"}', "[1,2]", null]) {
     assert.throws(() => parseModelJson(bad), (e) => e.code === "BAD_JSON", String(bad));
   }
+});
+
+test("القراءة التانية: خط يد أو نص الأسماء مش واضحة", () => {
+  const line = (confidence) => ({ name: "x", confidence });
+  assert.equal(needsStrongRead({ handwritten: true, lines: [line("high")] }), true);
+  assert.equal(needsStrongRead({ handwritten: false, lines: [line("high"), line("medium")] }), false);
+  assert.equal(needsStrongRead({ lines: [line("low"), line("high")] }), true);
+  assert.equal(needsStrongRead({ lines: [line("low"), line("high"), line("high")] }), false);
+  assert.equal(needsStrongRead({ lines: [] }), false);
+});
+
+test("القراءة التانية: OpenRouter ثم Gemini، ومش بنفس النموذج اللي قرا", () => {
+  const env = { OPENROUTER_API_KEY: "k", GEMINI_API_KEY: "g" };
+  assert.deepEqual(ids(strongSteps(env, "openrouter/google/gemini-3.5-flash-lite")), ["openrouter:google/gemini-3.6-flash", "gemini:gemini-3.6-flash"]);
+  // نفس النموذج قرا أول مرة: بلا أسماء ما في فايدة، ومع الأسماء منعيد
+  assert.deepEqual(strongSteps(env, "openrouter/google/gemini-3.6-flash"), []);
+  assert.deepEqual(ids(strongSteps(env, "gemini/gemini-3.6-flash", { hasNames: true })), ["openrouter:google/gemini-3.6-flash", "gemini:gemini-3.6-flash"]);
+  assert.deepEqual(strongSteps({ ...env, INVOICE_STRONG_MODEL: "off" }, "", { hasNames: true }), []);
+  assert.deepEqual(ids(strongSteps({ GEMINI_API_KEY: "g", INVOICE_STRONG_MODEL: "google/m" })), ["gemini:m"]);
+  assert.deepEqual(strongSteps({ ...env, INVOICE_STRONG_MODEL: "off" }), []);
+});
+
+test("أسماء المنتجات: بلا تكرار ولا فاضي، وبحد أعلى", () => {
+  assert.equal(namesHint([]), "");
+  assert.equal(namesHint([" ", null]), "");
+  const hint = namesHint(["رز  الخير", "رز الخير", "سكر"]);
+  assert.ok(hint.includes("<products>\nرز الخير\nسكر\n</products>"));
+  assert.equal(namesHint(Array.from({ length: MAX_NAMES + 5 }, (_, i) => `م${i}`)).split("<products>\n")[1].split("\n").length, MAX_NAMES + 1);
 });

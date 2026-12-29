@@ -35,15 +35,17 @@ export const scanInvoice = async (req, res, next) => {
       throw httpError(429, `وصلت إلى الحد اليومي (${DAILY_SCAN_LIMIT()} فاتورة)، حاول غداً`);
     }
 
-    const { result, model } = await scanInvoiceWithFallback({ buffer: file.buffer, mimeType: file.mimetype });
+    const products = await Product.find({ userId: req.userId }).select(PRODUCT_FIELDS).lean();
+    const { result, model } = await scanInvoiceWithFallback({
+      buffer: file.buffer,
+      mimeType: file.mimetype,
+      names: products.map((p) => p.productName),
+    });
 
     // العداد بيزيد بس إذا نجحت القراءة
     await User.updateOne({ _id: req.user._id }, { $set: { invoiceScans: quota.quota } });
 
-    const [products, aliasDocs] = await Promise.all([
-      Product.find({ userId: req.userId }).select(PRODUCT_FIELDS).lean(),
-      InvoiceAlias.find({ userId: req.userId, key: { $in: result.lines.map((l) => aliasKey(l.name)) } }).lean(),
-    ]);
+    const aliasDocs = await InvoiceAlias.find({ userId: req.userId, key: { $in: result.lines.map((l) => aliasKey(l.name)) } }).lean();
 
     const index = buildIndex(products);
     const aliases = new Map(aliasDocs.map((a) => [a.key, String(a.productId)]));

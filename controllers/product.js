@@ -2,12 +2,15 @@ import mongoose from "mongoose";
 import Product from "../models/product.js";
 import Category from "../models/category.js";
 import PriceHistory from "../models/priceHistory.js";
+import DeletedProduct from "../models/deletedProduct.js";
 import { httpError, isDuplicateKey } from "../utils/httpError.js";
 import { buildSearch } from "../utils/search.js";
 import { clearsRetailPrice } from "../utils/retailPrice.js";
 import { confirmsPrice } from "../utils/priceConfirm.js";
 import {
   HISTORY_LIMIT,
+  fixHistoryCurrency,
+  isCurrencyFix,
   priceChanged as didPriceChange,
   priceEntry,
   recordNewPrice,
@@ -172,9 +175,11 @@ export const updateProduct = async (req, res, next) => {
       await assertCategoryOwned(req.body.categoryId, req.userId);
     }
 
-    const priceChanged = didPriceChange(product, req.body);
+    // قلب العملة بلا تغيير الأرقام = تصحيح غلطة، مش سعر جديد (utils/priceHistory.js)
+    const currencyFix = isCurrencyFix(product, req.body);
+    const priceChanged = !currencyFix && didPriceChange(product, req.body);
     // نسخة السعر القديم قبل ما نغيّر (للسجل)
-    const before = priceChanged ? priceEntry(req.userId, product, null) : null;
+    const before = priceChanged || currencyFix ? priceEntry(req.userId, product, null) : null;
     if (clearsRetailPrice(product, req.body)) product.retailPrice = null;
 
     for (const f of fields) {
@@ -191,6 +196,7 @@ export const updateProduct = async (req, res, next) => {
 
     await product.save();
     if (priceChanged) await safely(() => recordPriceChange(req.userId, before, product, "manual", req.body.rate));
+    if (currencyFix) await safely(() => fixHistoryCurrency(req.userId, before, product.currency));
 
     const { userId, __v, ...data } = product.toObject();
     res.status(200).json({ message: "تم تعديل المنتج", product: data });
@@ -225,14 +231,49 @@ export const setCategoryBulk = async (req, res, next) => {
 };
 
 // ── حذف منتج ───────────────────────────────────────────────────────────────
+// قبل الحذف منحفظ نسخة عنه وعن سجله (models/deletedProduct.js) ← POST /products/:id/restore بيرجّعه
 export const deleteProduct = async (req, res, next) => {
   try {
-    const product = await Product.findOneAndDelete({ _id: req.params.productId, userId: req.userId });
+    const own = { _id: req.params.productId, userId: req.userId };
+    const product = await Product.findOne(own).lean();
     if (!product) throw httpError(404, "المنتج غير موجود");
+
+    const history = await PriceHistory.find({ userId: req.userId, productId: product._id }).lean();
+    await DeletedProduct.replaceOne(
+      { _id: product._id },
+      { userId: req.userId, product, history, deletedAt: new Date() },
+      { upsert: true }
+    );
+    await Product.deleteOne(own);
     await safely(() => PriceHistory.deleteMany({ userId: req.userId, productId: product._id }));
 
     res.status(200).json({ message: "تم حذف المنتج", productId: product._id });
   } catch (error) {
+    next(error);
+  }
+};
+
+// ── التراجع عن حذف منتج ────────────────────────────────────────────────────
+// بيرجع بنفس الـ _id والتاريخ وسجل الأسعار. فئته انحذفت بهالوقت ← بيرجع بدون فئة
+export const restoreProduct = async (req, res, next) => {
+  const own = { _id: req.params.productId, userId: req.userId };
+  try {
+    let product = await Product.findOne(own); // كبس مرتين ← رجع من قبل
+    if (!product) {
+      const trash = await DeletedProduct.findOne(own).lean();
+      if (!trash) throw httpError(404, "انتهت مدة التراجع عن الحذف");
+
+      const { categoryId } = trash.product;
+      const hasCategory = categoryId && (await Category.exists({ _id: categoryId, userId: req.userId }));
+      product = await Product.create({ ...trash.product, categoryId: hasCategory ? categoryId : null });
+      if (trash.history.length) await safely(() => PriceHistory.insertMany(trash.history));
+      await safely(() => DeletedProduct.deleteOne(own));
+    }
+
+    const { userId, __v, ...data } = product.toObject();
+    res.status(200).json({ message: "تم استرجاع المنتج", product: data });
+  } catch (error) {
+    if (isDuplicateKey(error)) return next(httpError(409, DUPLICATE_MSG));
     next(error);
   }
 };

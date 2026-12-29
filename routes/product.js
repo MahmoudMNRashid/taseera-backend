@@ -6,6 +6,7 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  restoreProduct,
   getPriceHistory,
   setCategoryBulk,
 } from "../controllers/product.js";
@@ -76,6 +77,7 @@ router.post("/bulk-category", bulkCategoryValidators, validate, setCategoryBulk)
 router.post("/", createValidators, validate, createProduct);
 router.patch("/:productId", updateValidators, validate, updateProduct);
 router.delete("/:productId", [idParam()], validate, deleteProduct);
+router.post("/:productId/restore", [idParam()], validate, restoreProduct);
 router.get("/:productId/history", [idParam()], validate, getPriceHistory);
 
 export default router;
