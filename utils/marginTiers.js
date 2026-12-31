@@ -44,8 +44,12 @@ export const tiersValidator = (value) => {
   return true;
 };
 
-// تقريب لفوق لأقرب 5
-export const ceilToStep = (n) => Math.ceil(n / ROUND_STEP - 1e-9) * ROUND_STEP;
+// تقريب سعر المبيع لأقرب 5، لتحت أو لفوق (21 ← 20 ، 23 ← 25)، والنص بالزبط لفوق (22.5 ← 25)
+// حمايتين: أقل سعر 5 (مشان الرخيص ما يصير 0)، وما بينزل تحت التكلفة (47 بربح 0% ← 50 مش 45)
+export const roundToStep = (price, cost) => {
+  const near = Math.max(Math.round(price / ROUND_STEP + 1e-9) * ROUND_STEP, ROUND_STEP);
+  return near < cost ? Math.ceil(price / ROUND_STEP - 1e-9) * ROUND_STEP : near;
+};
 
 // سعر المبيع لسعر وحدة خام (بالليرة الجديدة)
 // الحارس: ما بيقل عن أغلى سعر بالشريحة اللي تحتو (9.9 بنسبة 100% = 19.8 ما بيصير أغلى من 10.01 بنسبة 75%)
@@ -54,9 +58,9 @@ export const tierPrice = (unitSyp, tiers) => {
   for (const tier of tiers) {
     const isLast = tier.upTo === null;
     if (isLast || unitSyp <= tier.upTo) {
-      return ceilToStep(Math.max(unitSyp * (1 + tier.percent / 100), top));
+      return roundToStep(Math.max(unitSyp * (1 + tier.percent / 100), top), unitSyp);
     }
     top = Math.max(top, tier.upTo * (1 + tier.percent / 100));
   }
-  return ceilToStep(unitSyp); // ما بيوصل هون (آخر شريحة دايماً upTo: null)
+  return roundToStep(unitSyp, unitSyp); // ما بيوصل هون (آخر شريحة دايماً upTo: null)
 };

@@ -29,7 +29,7 @@ const retailRow = (p, rate, margin) => {
 // سعر المبيع اللي كتبه صاحب المحل. price: null ← المنتج بيطلع بالقائمة بلا سعر («—»)
 const directRow = (p, rate) => ({ _id: p._id, productName: p.productName, price: directSyp(p, rate) });
 
-// سعر المبيع بالشرائح: الشريحة بتنختار بسعر الوحدة الخام بالليرة، والتقريب لفوق لأقرب 5 (utils/marginTiers.js)
+// سعر المبيع بالشرائح: الشريحة بتنختار بسعر الوحدة الخام بالليرة، والتقريب لأقرب 5 (utils/marginTiers.js)
 const tiersRow = (p, rate, tiers) => {
   const unitSyp = (p.wholesalePackagePrice / p.unitsPerPackage) * (p.currency === "USD" ? rate : 1);
   return { _id: p._id, productName: p.productName, price: tierPrice(unitSyp, tiers) };
@@ -52,7 +52,7 @@ const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 
 // retail (للزبائن): الاسم + سعر المبيع للوحدة فقط (ما في أسعار جملة ولا سعر صرف)
 //   pricing=margin (الافتراضي): سعر الجملة + نسبة الربح
 //   pricing=direct: سعر المبيع المكتوب بالمنتج (retailPrice)، واللي ما إلو سعر بيطلع price: null
-//   pricing=tiers: شرائح الربح حسب سعر الوحدة (tiers=...)، تقريب لفوق لأقرب 5
+//   pricing=tiers: شرائح الربح حسب سعر الوحدة (tiers=...)، تقريب لأقرب 5
 //   useDirect=1: retailPrice (إن وجد) بيغلب بوضعي margin و tiers
 // فئة أب ← منتجات الأب نفسه (بدون عنوان) + قسم لكل فئة فرعية
 export const getPriceList = async (req, res, next) => {
